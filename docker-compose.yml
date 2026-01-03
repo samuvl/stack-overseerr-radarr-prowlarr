@@ -1,0 +1,141 @@
+services:
+  # ============================================
+  # OVERSEERR - Interfaz tipo Netflix
+  # ============================================
+  overseerr:
+    image: sctx/overseerr:latest
+    container_name: overseerr
+    ports:
+      - "5055:5055"
+    environment:
+      - TZ=Europe/Madrid
+      - LOG_LEVEL=warning
+    volumes:
+      - /volume1/docker/Overseerr_Radarr_Prowlarr_qBittorrent/overseerr:/app/config
+    restart: unless-stopped
+    networks:
+      - media-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+
+  # ============================================
+  # RADARR - Motor de búsqueda y gestor
+  # ============================================
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    ports:
+      - "7878:7878"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /volume1/docker/Overseerr_Radarr_Prowlarr_qBittorrent/radarr:/config
+      - /volume1/peliculas_shared:/movies
+      - /volume1/peliculas_download:/downloads
+    restart: unless-stopped
+    networks:
+      - media-network
+    depends_on:
+      - prowlarr
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.1'
+          memory: 512M
+
+  # ============================================
+  # PROWLARR - Indexador de torrents
+  # ============================================
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:develop
+    # image: ghcr.io/prowlarr/prowlarr:latest  # ← OFICIAL (no lscr.io)
+    container_name: prowlarr
+    ports:
+      - "9696:9696"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /volume1/docker/Overseerr_Radarr_Prowlarr_qBittorrent/prowlarr:/config
+    restart: unless-stopped
+    networks:
+      - media-network
+    depends_on:
+    - flaresolverr
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+
+  # ============================================
+  # QBITTORRENT - Cliente descargador
+  # ============================================
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    ports:
+      - "6881:6881"
+      - "6881:6881/udp"
+      - "8080:8080"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+      - WEBUI_PORT=8080
+    volumes:
+      - /volume1/docker/Overseerr_Radarr_Prowlarr_qBittorrent/qbit:/config
+      - /volume1/peliculas_download:/downloads
+    restart: unless-stopped
+    networks:
+      - media-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # ============================================
+  # flaresolverr - Cliente descargador
+  # ============================================
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    ports:
+      - "8191:8191"
+    environment:
+      - LOG_LEVEL=warning
+    restart: unless-stopped
+    networks:
+      - media-network
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '1.5'
+    #       memory: 1G
+    #     reservations:
+    #       cpus: '0.5'
+    #       memory: 100M
+    
+
+networks:
+  media-network:
+    driver: bridge
